@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+
+# Replace the placeholder domain below when the production domain is confirmed.
+Sitemap: https://example.com/sitemap.xml
