@@ -37,8 +37,6 @@ export default function ContactForm() {
   const [errors, setErrors] = useState({})
   const [touched, setTouched] = useState({})
   const [status, setStatus] = useState(null)
-  const [submitting, setSubmitting] = useState(false)
-  const [honeypot, setHoneypot] = useState('')
 
   // Service and pricing cards can pre-select the website type.
   useEffect(() => {
@@ -73,86 +71,6 @@ export default function ContactForm() {
 
   }
 
-  const submitServer = async (e) => {
-    e.preventDefault()
-    const errs = validate(values)
-    setErrors(errs)
-    setTouched({ name: 1, email: 1, type: 1, budget: 1, message: 1 })
-    const first = Object.keys(errs)[0]
-    if (first) {
-      document.getElementById(`f-${first}`)?.focus()
-      setStatus({ kind: 'error', text: 'Please fix the highlighted fields and try again.' })
-      return
-    }
-    if (honeypot) return
-
-    setSubmitting(true)
-    setStatus(null)
-    const openEmailFallback = () => {
-      setStatus({
-        kind: 'ok',
-        text: 'Opening your email app with the enquiry filled in. Review it and press send; this will not be sent automatically.',
-      })
-      window.location.href = mailtoUrl(`Website enquiry: ${values.type}`, buildMessage(values))
-    }
-
-    try {
-      const deliverByEmail = async () => {
-        let response
-        try {
-          response = await fetch('/.netlify/functions/enquiry', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ ...values, website: honeypot }),
-          })
-        } catch {
-          throw new Error('FORM_FALLBACK')
-        }
-        const result = await response.json().catch(() => ({}))
-        if (response.ok) return
-
-        const canUseFormFallback = [404, 500, 502, 503].includes(response.status)
-        if (!canUseFormFallback) {
-          throw new Error(result.error || 'Your enquiry could not be sent. Please use email or WhatsApp instead.')
-        }
-
-        throw new Error('FORM_FALLBACK')
-      }
-
-      let deliveredByForm = false
-      try {
-        await deliverByEmail()
-      } catch (error) {
-        if (error.message !== 'FORM_FALLBACK') throw error
-
-        const formData = new URLSearchParams()
-        formData.set('form-name', 'enquiry')
-        Object.entries(values).forEach(([key, value]) => formData.set(key, value))
-        const formResponse = await fetch('/', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-          body: formData.toString(),
-        })
-        if (!formResponse.ok) {
-          openEmailFallback()
-          return
-        }
-        deliveredByForm = true
-      }
-      if (deliveredByForm) {
-        setStatus({ kind: 'ok', text: 'Thank you. Your enquiry was submitted successfully. We will respond to the email address you provided.' })
-      } else {
-        setStatus({ kind: 'ok', text: 'Thank you. Your enquiry was sent successfully. We will respond to the email address you provided.' })
-      }
-      setValues(empty)
-      setTouched({})
-    } catch (error) {
-      setStatus({ kind: 'error', text: error.message })
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
   const err = (id) => (errors[id] && touched[id] ? (
     <p id={`e-${id}`} className="mt-1.5 flex items-center gap-1.5 text-sm font-semibold text-[#8a2f1c]"><CircleAlert className="h-4 w-4 shrink-0" aria-hidden="true" />{errors[id]}</p>
   ) : null)
@@ -165,15 +83,9 @@ export default function ContactForm() {
   const label = 'mb-2 block text-sm font-bold'
 
   return (
-    <form id="project-form" name="enquiry" method="POST" data-netlify="true" noValidate onSubmit={submitServer} className="rounded-[2rem] bg-paper p-6 text-forest shadow-2xl sm:p-9" aria-labelledby="form-title">
-      <input type="hidden" name="form-name" value="enquiry" />
+    <form id="project-form" noValidate className="rounded-[2rem] bg-paper p-6 text-forest shadow-2xl sm:p-9" aria-labelledby="form-title">
       <h3 id="form-title" className="text-2xl font-extrabold tracking-tight">Tell us about your project</h3>
-      <p className="mt-2 text-sm text-forest/60">Send an enquiry securely, or use the email and WhatsApp options below.</p>
-
-      <div className="hidden" aria-hidden="true">
-        <label htmlFor="website">Website</label>
-        <input id="website" name="website" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} tabIndex="-1" autoComplete="off" />
-      </div>
+      <p className="mt-2 text-sm text-forest/60">Use the email or WhatsApp option below to send your enquiry.</p>
 
       <div className="mt-7 grid gap-5 sm:grid-cols-2">
         <div><label className={label} htmlFor="f-name">Name</label><input {...props('name')} autoComplete="name" placeholder="Your name" />{err('name')}</div>
@@ -191,10 +103,6 @@ export default function ContactForm() {
       </div>
 
       <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-        <button type="submit" disabled={submitting} className="btn btn-dark justify-center disabled:cursor-not-allowed disabled:opacity-60">
-          <Mail className="h-4 w-4" aria-hidden="true" />
-          <span>{submitting ? 'Sending…' : 'Send enquiry'}</span>
-        </button>
         <button type="button" onClick={run('email')} className="btn btn-ghost justify-center"><Mail className="h-4 w-4" aria-hidden="true" /><span>Email draft</span></button>
         <button type="button" onClick={run('whatsapp')} className="btn btn-ghost justify-center"><MessageCircle className="h-4 w-4" aria-hidden="true" /><span>WhatsApp</span></button>
       </div>
