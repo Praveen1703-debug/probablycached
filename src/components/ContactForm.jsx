@@ -88,6 +88,14 @@ export default function ContactForm() {
 
     setSubmitting(true)
     setStatus(null)
+    const openEmailFallback = () => {
+      setStatus({
+        kind: 'ok',
+        text: 'Opening your email app with the enquiry filled in. Review it and press send; this will not be sent automatically.',
+      })
+      window.location.href = mailtoUrl(`Website enquiry: ${values.type}`, buildMessage(values))
+    }
+
     try {
       const deliverByEmail = async () => {
         let response
@@ -111,6 +119,7 @@ export default function ContactForm() {
         throw new Error('FORM_FALLBACK')
       }
 
+      let deliveredByForm = false
       try {
         await deliverByEmail()
       } catch (error) {
@@ -125,10 +134,16 @@ export default function ContactForm() {
           body: formData.toString(),
         })
         if (!formResponse.ok) {
-          throw new Error('Your enquiry could not be sent. Please use email or WhatsApp instead.')
+          openEmailFallback()
+          return
         }
+        deliveredByForm = true
       }
-      setStatus({ kind: 'ok', text: 'Thank you. Your enquiry was sent successfully. We will respond to the email address you provided.' })
+      if (deliveredByForm) {
+        setStatus({ kind: 'ok', text: 'Thank you. Your enquiry was submitted successfully. We will respond to the email address you provided.' })
+      } else {
+        setStatus({ kind: 'ok', text: 'Thank you. Your enquiry was sent successfully. We will respond to the email address you provided.' })
+      }
       setValues(empty)
       setTouched({})
     } catch (error) {
