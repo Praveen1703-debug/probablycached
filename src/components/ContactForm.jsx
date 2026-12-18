@@ -89,14 +89,44 @@ export default function ContactForm() {
     setSubmitting(true)
     setStatus(null)
     try {
-      const response = await fetch('/.netlify/functions/enquiry', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...values, website: honeypot }),
-      })
-      const result = await response.json().catch(() => ({}))
-      if (!response.ok) {
-        throw new Error(result.error || 'Your enquiry could not be sent. Please use email or WhatsApp instead.')
+      const deliverByEmail = async () => {
+        let response
+        try {
+          response = await fetch('/.netlify/functions/enquiry', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ...values, website: honeypot }),
+          })
+        } catch {
+          throw new Error('FORM_FALLBACK')
+        }
+        const result = await response.json().catch(() => ({}))
+        if (response.ok) return
+
+        const canUseFormFallback = [404, 500, 502, 503].includes(response.status)
+        if (!canUseFormFallback) {
+          throw new Error(result.error || 'Your enquiry could not be sent. Please use email or WhatsApp instead.')
+        }
+
+        throw new Error('FORM_FALLBACK')
+      }
+
+      try {
+        await deliverByEmail()
+      } catch (error) {
+        if (error.message !== 'FORM_FALLBACK') throw error
+
+        const formData = new URLSearchParams()
+        formData.set('form-name', 'enquiry')
+        Object.entries(values).forEach(([key, value]) => formData.set(key, value))
+        const formResponse = await fetch('/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: formData.toString(),
+        })
+        if (!formResponse.ok) {
+          throw new Error('Your enquiry could not be sent. Please use email or WhatsApp instead.')
+        }
       }
       setStatus({ kind: 'ok', text: 'Thank you. Your enquiry was sent successfully. We will respond to the email address you provided.' })
       setValues(empty)
@@ -120,7 +150,8 @@ export default function ContactForm() {
   const label = 'mb-2 block text-sm font-bold'
 
   return (
-    <form id="project-form" noValidate onSubmit={submitServer} className="rounded-[2rem] bg-paper p-6 text-forest shadow-2xl sm:p-9" aria-labelledby="form-title">
+    <form id="project-form" name="enquiry" method="POST" data-netlify="true" noValidate onSubmit={submitServer} className="rounded-[2rem] bg-paper p-6 text-forest shadow-2xl sm:p-9" aria-labelledby="form-title">
+      <input type="hidden" name="form-name" value="enquiry" />
       <h3 id="form-title" className="text-2xl font-extrabold tracking-tight">Tell us about your project</h3>
       <p className="mt-2 text-sm text-forest/60">Send an enquiry securely, or use the email and WhatsApp options below.</p>
 
